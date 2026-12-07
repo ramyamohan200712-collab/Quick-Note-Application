@@ -1,0 +1,269 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickNotes | Dashboard</title>
+
+    <link rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}">
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+<div class="dashboard">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">✎</div>
+            <h2>QuickNotes</h2>
+        </div>
+
+        <p class="menu-title">WORKSPACE</p>
+
+        <a class="menu active" href="#">
+            <span>▦</span> Dashboard
+        </a>
+
+        <a class="menu" href="#notesSection">
+            <span>▤</span> My Notes
+        </a>
+
+        <div class="sidebar-bottom">
+            <div class="profile">
+                <div class="avatar">Q</div>
+                <div>
+                    <strong>Quick User</strong>
+                    <small>Personal Workspace</small>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <p class="welcome">YOUR PERSONAL WORKSPACE</p>
+                <h1>Dashboard</h1>
+            </div>
+
+            <div class="date-badge" id="todayDate"></div>
+        </header>
+
+
+        <section class="hero">
+            <div>
+                <span class="hero-label">YOUR SPACE, YOUR THOUGHTS</span>
+                <h2>Organize your thoughts.<br>
+                    <span>One note at a time.</span>
+                </h2>
+                <p>A simple space to capture everything that matters.</p>
+            </div>
+
+            <div class="hero-icon">✦</div>
+        </section>
+
+
+        <section class="stats">
+
+            <div class="stat-card">
+                <div class="stat-icon yellow">▤</div>
+                <p>Total Notes</p>
+                <h2 id="totalNotes">0</h2>
+                <small>All your saved notes</small>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon purple">◷</div>
+                <p>Latest Activity</p>
+                <h2 id="latestActivity">--</h2>
+                <small>Most recent note</small>
+            </div>
+
+        </section>
+
+
+        <section class="create-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Create a new note</h2>
+                    <p>What's on your mind today?</p>
+                </div>
+                <span class="edit-icon">✎</span>
+            </div>
+
+            <textarea
+                id="noteText"
+                placeholder="Start writing your thoughts here..."
+            ></textarea>
+
+            <div class="create-footer">
+                <span>✦ Your thoughts are saved securely.</span>
+                <button onclick="saveNote()">+ Save Note</button>
+            </div>
+
+            <p id="message"></p>
+
+        </section>
+
+
+        <section class="notes-section" id="notesSection">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Recent Notes</h2>
+                    <p>Your thoughts, all in one place.</p>
+                </div>
+
+                <input
+                    type="text"
+                    id="searchInput"
+                    placeholder="⌕ Search notes..."
+                    oninput="filterNotes()"
+                >
+            </div>
+
+            <div id="notesList" class="notes-grid"></div>
+
+            <div id="emptyState" class="empty-state">
+                <div>✎</div>
+                <h3>No notes yet</h3>
+                <p>Your saved notes will appear here.</p>
+            </div>
+
+        </section>
+
+        <footer>
+            Made for your thoughts. <span>♥</span>
+        </footer>
+
+    </main>
+</div>
+
+
+<script>
+
+let allNotes = [];
+
+document.getElementById("todayDate").textContent =
+    new Date().toLocaleDateString("en-US", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+    });
+
+
+async function saveNote() {
+
+    const text = document.getElementById("noteText").value;
+
+    const message = document.getElementById("message");
+
+    const response = await fetch("/notes", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ text: text })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        message.textContent = result.error;
+        message.className = "error";
+        return;
+    }
+
+    document.getElementById("noteText").value = "";
+
+    message.textContent = "Note saved successfully!";
+    message.className = "success";
+
+    loadNotes();
+}
+
+
+async function loadNotes() {
+
+    const response = await fetch("/notes");
+
+    allNotes = await response.json();
+
+    document.getElementById("totalNotes").textContent =
+        allNotes.length;
+
+    if (allNotes.length > 0) {
+        document.getElementById("latestActivity").textContent =
+            "Recent";
+    } else {
+        document.getElementById("latestActivity").textContent = "--";
+    }
+
+    filterNotes();
+}
+
+
+function filterNotes() {
+
+    const search = document.getElementById("searchInput")
+        .value.toLowerCase();
+
+    const filtered = allNotes.filter(note =>
+        note.text.toLowerCase().includes(search)
+    );
+
+    const list = document.getElementById("notesList");
+
+    list.innerHTML = "";
+
+    document.getElementById("emptyState").style.display =
+        filtered.length === 0 ? "block" : "none";
+
+    filtered.forEach(note => {
+
+        const card = document.createElement("div");
+        card.className = "note-card";
+
+        const icon = document.createElement("div");
+        icon.className = "note-icon";
+        icon.textContent = "✎";
+
+        const content = document.createElement("div");
+        content.className = "note-content";
+
+        const heading = document.createElement("h3");
+        heading.textContent = note.text.length > 35
+            ? note.text.substring(0, 35) + "..."
+            : note.text;
+
+        const date = document.createElement("small");
+        date.textContent = note.created_at;
+
+        const preview = document.createElement("p");
+        preview.textContent = note.text;
+
+        content.appendChild(heading);
+        content.appendChild(date);
+        content.appendChild(preview);
+
+        card.appendChild(icon);
+        card.appendChild(content);
+
+        list.appendChild(card);
+
+    });
+}
+
+loadNotes();
+
+</script>
+
+</body>
+</html>
